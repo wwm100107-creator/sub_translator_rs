@@ -1,0 +1,39 @@
+# Build artifacts & runtimes
+target/
+runtime/
+data/
+tmp/
+uploads/
+test_artifacts/
+
+# Databases & local caches
+*.sqlite*
+*.db*
+*.log
+
+# Large models & binaries
+*.gguf
+*.onnx
+*.bin
+*.exe
+*.dll
+
+# Python caches & virtualenvs
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Secrets & local env
+.env
+.env.*
+
+# Media & OS files
+*.mp4
+*.mkv
+*.webm
+*.wav
+*.m3u8
+*.ts
+.DS_Store
+Thumbs.db

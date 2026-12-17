@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SubTranslator RS — Options &amp; Glossary</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body class="options-body">
+  <header class="header-bar">
+    <div class="brand">
+      <img src="icons/icon48.png" alt="SubTranslator RS">
+      <div>
+        <h1 class="brand-title">SubTranslator RS — Settings &amp; Glossary</h1>
+        <p class="muted">Configure local Rust core connection, CUDA/CPU preference, 3 translation tiers, and character pronoun glossary.</p>
+      </div>
+    </div>
+    <div class="badges">
+      <span id="opt-health-badge" class="badge">Checking...</span>
+      <span id="opt-device-badge" class="badge">--</span>
+    </div>
+  </header>
+
+  <section class="card">
+    <div class="card-title">Local Rust Core &amp; Hardware Device</div>
+    <div class="grid-2">
+      <div class="field">
+        <label for="opt-server-url">Server URL</label>
+        <input type="url" id="opt-server-url" placeholder="http://127.0.0.1:8765">
+      </div>
+      <div class="field">
+        <label for="opt-device-pref">Compute Device Preference</label>
+        <div class="row" style="gap: 6px;">
+          <select id="opt-device-pref">
+            <option value="auto">Auto (Prefer CUDA, fallback CPU)</option>
+            <option value="cuda">CUDA (NVIDIA GPU)</option>
+            <option value="cpu">CPU Only</option>
+          </select>
+          <button type="button" id="btn-apply-device">Apply Device</button>
+        </div>
+      </div>
+    </div>
+    <div class="grid-2" style="margin-top: 8px;">
+      <div class="field">
+        <label for="opt-language">Default Source Language</label>
+        <select id="opt-language">
+          <option value="ja">Japanese (ja)</option>
+          <option value="auto">Auto-Detect (auto)</option>
+          <option value="en">English (en)</option>
+          <option value="zh">Chinese (zh)</option>
+          <option value="ko">Korean (ko)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="opt-font-size">Overlay Font Size (px)</label>
+        <input type="number" id="opt-font-size" min="12" max="44" value="20">
+      </div>
+    </div>
+    <div class="row" style="margin-top: 8px;">
+      <label class="toggle-label" for="opt-enabled">
+        <input type="checkbox" id="opt-enabled" checked>
+        <span>Enable Subtitle Overlay</span>
+      </label>
+      <label class="toggle-label" for="opt-show-source">
+        <input type="checkbox" id="opt-show-source" checked>
+        <span>Show Original Source Dialogue Line</span>
+      </label>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-title">Active Translation Tier &amp; Backend Configuration</div>
+    <div class="field">
+      <label for="opt-active-tier">Selected Default Tier (All 3 Always Selectable)</label>
+      <select id="opt-active-tier">
+        <option value="local_gguf">Tier 1 — Local Uncensored GGUF</option>
+        <option value="user_llm_api">Tier 2 — User LLM API (OpenAI / Anthropic / Gemini)</option>
+        <option value="traditional_mt">Tier 3 — Traditional MT (Google Translate / DeepL)</option>
+      </select>
+    </div>
+
+    <div class="card" style="margin-top: 10px; background: var(--bg);">
+      <div class="card-title">Tier 1: Local Uncensored GGUF (llama-server)</div>
+      <div class="grid-2">
+        <div class="field">
+          <label for="opt-gguf-model-id">Model ID Override (optional)</label>
+          <input type="text" id="opt-gguf-model-id" placeholder="Qwen3-4B-Instruct-2507-Q4_K_M">
+        </div>
+        <div class="field">
+          <label for="opt-gguf-ctx">Context Size (default 4096 for 8 GiB VRAM)</label>
+          <input type="number" id="opt-gguf-ctx" min="512" max="32768" value="4096">
+        </div>
+      </div>
+      <div class="field">
+        <label for="opt-gguf-path">Local GGUF File Path Override (optional)</label>
+        <input type="text" id="opt-gguf-path" placeholder="C:\path\to\uncensored-abliterated.gguf">
+      </div>
+      <div class="field">
+        <label for="opt-gguf-prompt">System Prompt Override (optional)</label>
+        <textarea id="opt-gguf-prompt" placeholder="Optional custom Vietnamese translation system prompt..."></textarea>
+      </div>
+      <div id="warn-local_gguf" class="warning-box"></div>
+    </div>
+
+    <div class="card" style="margin-top: 10px; background: var(--bg);">
+      <div class="card-title">Tier 2: User LLM API</div>
+      <div class="grid-2">
+        <div class="field">
+          <label for="opt-llm-provider">Provider</label>
+          <select id="opt-llm-provider">
+            <option value="open_ai">OpenAI / OpenAI-Compatible (open_ai)</option>
+            <option value="anthropic">Anthropic (anthropic)</option>
+            <option value="gemini">Google Gemini (gemini)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="opt-llm-model">Model Name</label>
+          <input type="text" id="opt-llm-model" placeholder="gpt-4o-mini">
+        </div>
+      </div>
+      <div class="grid-2">
+        <div class="field">
+          <label for="opt-llm-key">API Key</label>
+          <input type="password" id="opt-llm-key" placeholder="sk-...">
+        </div>
+        <div class="field">
+          <label for="opt-llm-baseurl">Base URL Override (optional)</label>
+          <input type="text" id="opt-llm-baseurl" placeholder="https://api.openai.com/v1">
+        </div>
+      </div>
+      <div id="warn-user_llm_api" class="warning-box severity-warning"></div>
+    </div>
+
+    <div class="card" style="margin-top: 10px; background: var(--bg);">
+      <div class="card-title">Tier 3: Traditional MT (Google / DeepL — Never Blocked)</div>
+      <div class="grid-2">
+        <div class="field">
+          <label for="opt-mt-provider">Provider</label>
+          <select id="opt-mt-provider">
+            <option value="google">Google Translate (google)</option>
+            <option value="deepl">DeepL (deepl)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="opt-mt-key">API Key (optional for keyless Google gtx)</label>
+          <input type="password" id="opt-mt-key" placeholder="DeepL-Auth-Key or Google v2 key">
+        </div>
+      </div>
+      <div class="field">
+        <label for="opt-mt-baseurl">Base URL Override (optional)</label>
+        <input type="text" id="opt-mt-baseurl" placeholder="https://translate.googleapis.com">
+      </div>
+      <div id="warn-traditional_mt" class="warning-box severity-warning"></div>
+    </div>
+
+    <div class="btn-row" style="margin-top: 10px;">
+      <button type="button" id="btn-save-options" class="primary">Save All Settings</button>
+      <button type="button" id="btn-clear-cache" class="danger">Clear Server Subtitle Cache</button>
+    </div>
+    <div id="opt-save-status" class="status-toast hidden"></div>
+  </section>
+
+  <section class="card">
+    <div class="card-title">Character &amp; Pronoun Glossary Editor</div>
+    <div class="row">
+      <div class="field" style="width: 240px; margin-bottom: 0;">
+        <label for="opt-glossary-id">Glossary Profile ID</label>
+        <input type="text" id="opt-glossary-id" value="default" placeholder="default">
+      </div>
+      <div class="btn-row" style="margin-top: 16px;">
+        <button type="button" id="btn-load-glossary">Load from Server</button>
+        <button type="button" id="btn-add-glossary-row">+ Add Entry</button>
+        <button type="button" id="btn-save-glossary" class="primary">Save Glossary to Server</button>
+      </div>
+    </div>
+
+    <table class="glossary-table" aria-label="Glossary entries">
+      <thead>
+        <tr>
+          <th style="width: 18%;">Speaker (optional)</th>
+          <th style="width: 22%;">Source Term</th>
+          <th style="width: 25%;">Vietnamese Pronoun / Term</th>
+          <th style="width: 27%;">Relationship Note (optional)</th>
+          <th style="width: 8%;">Action</th>
+        </tr>
+      </thead>
+      <tbody id="glossary-tbody"></tbody>
+    </table>
+    <div id="opt-glossary-status" class="status-toast hidden"></div>
+  </section>
+
+  <script src="options.js"></script>
+</body>
+</html>

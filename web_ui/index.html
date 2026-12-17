@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SubTranslator Studio · Local AI Video &amp; HLS Subtitle Core</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">SUB</div>
+        <div>
+          <h1 class="brand-title">SubTranslator Studio</h1>
+          <p class="brand-sub">Hybrid Local AI Core · Japanese-First ASR → Emotional Vietnamese</p>
+        </div>
+      </div>
+
+      <div class="topbar-controls">
+        <div class="control-group">
+          <label for="languageSelect" class="control-label">Source Lang</label>
+          <select id="languageSelect" data-testid="language-select" class="select-input">
+            <option value="ja" selected>Japanese (ja)</option>
+            <option value="auto">Auto Detect (auto)</option>
+            <option value="en">English (en)</option>
+            <option value="zh">Chinese (zh)</option>
+            <option value="ko">Korean (ko)</option>
+            <option value="fr">French (fr)</option>
+            <option value="es">Spanish (es)</option>
+            <option value="de">German (de)</option>
+          </select>
+        </div>
+
+        <div class="device-cluster" title="Hardware Execution Device">
+          <span id="serverStatusBadge" data-testid="server-status-badge" class="pill" data-state="warn">Connecting...</span>
+          <span id="deviceBadge" data-testid="device-badge" class="pill" data-device="cpu">CPU</span>
+          <select id="devicePreferenceSelect" data-testid="device-preference-select" class="select-input select-compact" aria-label="Device preference">
+            <option value="auto">Device: Auto</option>
+            <option value="cuda">Device: CUDA</option>
+            <option value="cpu">Device: CPU</option>
+          </select>
+        </div>
+
+        <button type="button" id="clearCacheBtn" data-testid="clear-cache-btn" class="btn btn-ghost">
+          Clear Cache
+        </button>
+      </div>
+    </header>
+
+    <div id="runtimeNotice" data-testid="runtime-notice" class="runtime-notice is-hidden" role="status" aria-live="polite"></div>
+
+    <main class="studio-grid">
+      <section class="primary-column">
+        <!-- Video Stage + Drag-and-Drop Dropzone + Live Subtitle Overlay -->
+        <div id="videoStage" class="card video-stage" data-testid="video-stage">
+          <div id="dropzone" class="dropzone" data-testid="dropzone" tabindex="0" role="button" aria-label="Drop video file or click to open">
+            <div class="dropzone-icon" aria-hidden="true">▶</div>
+            <h2 class="dropzone-title">Drop a local video file here</h2>
+            <p class="dropzone-sub">
+              Supports MP4, MKV, WebM, MOV, TS · Streamed locally with HTTP Range seeking &amp; 3-minute lookahead translation
+            </p>
+            <div class="dropzone-actions">
+              <button type="button" id="openFileBtn" data-testid="open-file-btn" class="btn btn-primary">
+                Choose Video File
+              </button>
+            </div>
+          </div>
+
+          <input
+            id="fileInput"
+            data-testid="file-input"
+            type="file"
+            accept="video/*,.mp4,.mkv,.webm,.mov,.ts"
+            class="sr-only"
+          />
+
+          <div id="playerShell" class="player-shell is-hidden" data-testid="player-shell">
+            <div class="player-toolbar">
+              <div class="player-meta">
+                <span class="dot-live" aria-hidden="true"></span>
+                <span id="activeMediaLabel" class="media-name">No video loaded</span>
+              </div>
+              <div class="overlay-controls">
+                <label class="toggle-chip" title="Show/hide subtitle overlay">
+                  <input type="checkbox" id="overlayEnabledToggle" checked />
+                  <span>Subtitles</span>
+                </label>
+                <label class="toggle-chip" title="Show original source dialogue alongside Vietnamese">
+                  <input type="checkbox" id="overlaySourceToggle" />
+                  <span>Dual Line</span>
+                </label>
+                <select id="overlayFontSelect" class="select-input select-compact" aria-label="Subtitle font size">
+                  <option value="sm">Size: S</option>
+                  <option value="md" selected>Size: M</option>
+                  <option value="lg">Size: L</option>
+                  <option value="xl">Size: XL</option>
+                </select>
+                <button type="button" id="switchFileBtn" class="btn btn-mini">Open File</button>
+                <button type="button" id="stageFullscreenBtn" class="btn btn-mini">Fullscreen</button>
+              </div>
+            </div>
+
+            <div class="video-viewport">
+              <video id="videoPlayer" data-testid="video-player" controls playsinline preload="metadata"></video>
+              <div id="subtitleOverlay" data-testid="subtitle-overlay" class="subtitle-overlay size-md is-empty" aria-live="polite">
+                <div class="subtitle-card">
+                  <span id="subtitlePartialBadge" class="subtitle-partial-badge is-hidden"></span>
+                  <div id="subtitleSource" data-testid="subtitle-source" class="subtitle-source is-hidden"></div>
+                  <div id="subtitlePrimary" data-testid="subtitle-primary" class="subtitle-primary"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div id="uploadProgressWrap" class="upload-progress is-hidden" data-testid="upload-progress">
+            <div class="upload-progress-track">
+              <div id="uploadProgressBar" class="upload-progress-fill"></div>
+            </div>
+            <div id="uploadProgressText" class="upload-progress-text">Uploading...</div>
+          </div>
+
+          <div class="url-loader-bar">
+            <input
+              type="text"
+              id="mediaUrlInput"
+              data-testid="media-url-input"
+              class="text-input"
+              placeholder="Optional: paste HLS .m3u8 URL, http(s) video URL, or local file path..."
+            />
+            <button type="button" id="loadUrlBtn" data-testid="load-url-btn" class="btn btn-secondary">
+              Load URL / Path
+            </button>
+          </div>
+        </div>
+
+        <!-- 3-Minute Progressive Lookahead Buffer Indicator -->
+        <div class="card buffer-card" data-testid="buffer-card">
+          <div class="card-header">
+            <div>
+              <h3 class="card-title">Progressive Lookahead Buffer (Tier A Hot 20s + Tier B &ge; 3m Ahead)</h3>
+              <p id="bufferSummary" data-testid="buffer-summary" class="card-sub">
+                T = 00:00.0 · Lookahead cached: 0s / 180s (0%)
+              </p>
+            </div>
+            <span id="bufferTargetBadge" data-testid="buffer-target-badge" class="pill" data-ready="partial">0% · 0s ahead</span>
+          </div>
+
+          <div id="bufferTrack" data-testid="buffer-track" class="buffer-track" title="Click to seek video timeline"></div>
+
+          <div class="buffer-legend">
+            <span><i class="swatch swatch-cached"></i> Cached Vietnamese Cues</span>
+            <span><i class="swatch swatch-hot"></i> Tier A Hot [T, T+20s]</span>
+            <span><i class="swatch swatch-look"></i> Tier B Lookahead [T+20s, T+180s]</span>
+            <span><i class="swatch swatch-head"></i> Playhead T</span>
+          </div>
+
+          <div class="fullmovie-panel" style="margin-top: 12px; padding-top: 12px; border-top: 1px solid rgba(148, 163, 184, 0.16); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;">
+            <div style="flex: 1; min-width: 220px;">
+              <div style="font-size: 13px; font-weight: 600; color: #f8fafc;">Dịch trọn bộ phim 2 pha (Nghe toàn phim &rarr; Khóa xưng hô &rarr; Dịch 100%)</div>
+              <div id="fullMovieStatusText" class="card-sub" style="margin-top: 2px;">Tải video để kích hoạt dịch trọn bộ — tua mọi mốc 0ms không cần chờ.</div>
+              <div id="fullMovieContextText" class="card-sub is-hidden" style="margin-top: 4px; color: #93c5fd;"></div>
+            </div>
+            <button type="button" id="fullMovieToggleBtn" class="btn btn-primary" disabled>Dịch trọn bộ phim</button>
+          </div>
+        </div>
+
+        <!-- Three-Tier Translation Selector + Canonical Warning Banner -->
+        <div class="card tier-card-shell" data-testid="tier-section">
+          <div class="card-header">
+            <div>
+              <h3 class="card-title">Translation Tier &amp; Backend Policy</h3>
+              <p class="card-sub">All 3 tiers remain selectable. Choose local uncensored GGUF, your own LLM API, or Traditional MT fallback.</p>
+            </div>
+            <span id="deviceDetailText" class="card-sub-right">Detecting GPU...</span>
+          </div>
+
+          <div id="tierSelector" data-testid="tier-selector" class="tier-grid"></div>
+
+          <div id="tierWarningBanner" data-testid="tier-warning-banner" class="tier-warning-banner" data-severity="info" role="alert">
+            <div class="tier-warning-head">
+              <span id="tierWarningCode" data-testid="tier-warning-code" class="warning-code-pill">LOCAL_GGUF_PRIVATE_UNCENSORED</span>
+              <span class="warning-selectable-note">Selectable · Never Blocked</span>
+            </div>
+            <div id="tierWarningTitleVi" class="warning-title-vi"></div>
+            <div id="tierWarningMsgVi" class="warning-msg-vi"></div>
+            <div id="tierWarningTitleEn" class="warning-title-en"></div>
+            <div id="tierWarningMsgEn" class="warning-msg-en"></div>
+          </div>
+
+          <!-- Tier-specific configuration panels -->
+          <div class="tier-config-panels">
+            <div class="tier-config-panel is-active" data-tier-config="local_gguf">
+              <div class="config-grid">
+                <label class="field">
+                  <span>Model ID (optional)</span>
+                  <input type="text" id="ggufModelIdInput" class="text-input" placeholder="e.g. qwen3-4b-uncensored" />
+                </label>
+                <label class="field">
+                  <span>Local GGUF Path (optional)</span>
+                  <input type="text" id="ggufModelPathInput" class="text-input" placeholder="C:\models\...\model.gguf" />
+                </label>
+                <label class="field">
+                  <span>Context Size</span>
+                  <input type="number" id="ggufContextInput" class="text-input" value="4096" min="1024" max="32768" step="512" />
+                </label>
+                <label class="field">
+                  <span>System Prompt Override (optional)</span>
+                  <input type="text" id="ggufPromptInput" class="text-input" placeholder="Optional custom translation style prompt" />
+                </label>
+              </div>
+            </div>
+
+            <div class="tier-config-panel" data-tier-config="user_llm_api">
+              <div class="config-grid">
+                <label class="field">
+                  <span>Provider</span>
+                  <select id="llmProviderSelect" class="select-input">
+                    <option value="open_ai">OpenAI / OpenAI-Compatible</option>
+                    <option value="anthropic">Anthropic Claude</option>
+                    <option value="gemini">Google Gemini</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <span>Model</span>
+                  <input type="text" id="llmModelInput" class="text-input" placeholder="gpt-4o-mini / claude-3-5-sonnet / gemini-2.5-flash" />
+                </label>
+                <label class="field">
+                  <span>API Key</span>
+                  <input type="password" id="llmApiKeyInput" class="text-input" placeholder="sk-..." autocomplete="off" />
+                </label>
+                <label class="field">
+                  <span>Base URL (optional)</span>
+                  <input type="text" id="llmBaseUrlInput" class="text-input" placeholder="https://api.openai.com/v1" />
+                </label>
+              </div>
+            </div>
+
+            <div class="tier-config-panel" data-tier-config="traditional_mt">
+              <div class="config-grid">
+                <label class="field">
+                  <span>MT Provider</span>
+                  <select id="mtProviderSelect" class="select-input">
+                    <option value="google">Google Translate</option>
+                    <option value="deepl">DeepL</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <span>API Key (optional for keyless Google)</span>
+                  <input type="password" id="mtApiKeyInput" class="text-input" placeholder="DeepL-Auth-Key or Google v2 key" autocomplete="off" />
+                </label>
+                <label class="field">
+                  <span>Base URL Override (optional)</span>
+                  <input type="text" id="mtBaseUrlInput" class="text-input" placeholder="https://translate.googleapis.com" />
+                </label>
+              </div>
+            </div>
+
+            <div class="tier-config-actions">
+              <button type="button" id="applyTierConfigBtn" data-testid="apply-tier-config-btn" class="btn btn-secondary">
+                Apply Config &amp; Re-sync
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Sidebar: Live Transcript, Character/Pronoun Glossary, Diagnostics -->
+      <aside class="sidebar-column card">
+        <div class="sidebar-tabs" role="tablist">
+          <button type="button" class="tab-btn is-active" data-tab-target="transcript" role="tab">
+            Transcript <span id="cueCountBadge" class="count-badge">0</span>
+          </button>
+          <button type="button" class="tab-btn" data-tab-target="glossary" role="tab">
+            Glossary
+          </button>
+          <button type="button" class="tab-btn" data-tab-target="diagnostics" role="tab">
+            Diagnostics
+          </button>
+        </div>
+
+        <!-- Tab 1: Live Cue List -->
+        <div class="tab-panel is-active" data-tab-panel="transcript">
+          <div id="cueList" data-testid="cue-list" class="cue-list"></div>
+        </div>
+
+        <!-- Tab 2: Character & Pronoun Glossary Editor -->
+        <div class="tab-panel" data-tab-panel="glossary">
+          <div class="glossary-toolbar">
+            <label class="field field-inline">
+              <span>Glossary ID</span>
+              <input type="text" id="glossaryIdInput" data-testid="glossary-id-input" class="text-input" value="default" />
+            </label>
+            <button type="button" id="glossaryLoadBtn" class="btn btn-mini">Load</button>
+            <button type="button" id="glossarySaveBtn" data-testid="glossary-save-btn" class="btn btn-mini btn-mini-primary">Save</button>
+            <button type="button" id="glossaryDeleteBtn" class="btn btn-mini btn-mini-danger">Delete Glossary</button>
+          </div>
+
+          <div class="glossary-form">
+            <div class="glossary-form-grid">
+              <input type="text" id="glossarySpeakerInput" data-testid="glossary-speaker-input" class="text-input" placeholder="Speaker (optional, e.g. Yuki)" />
+              <input type="text" id="glossarySourceInput" data-testid="glossary-source-input" class="text-input" placeholder="Source term (e.g. 先輩)" />
+              <input type="text" id="glossaryTargetInput" data-testid="glossary-target-input" class="text-input" placeholder="Vietnamese pronoun/term (e.g. tiền bối / anh)" />
+              <input type="text" id="glossaryNoteInput" data-testid="glossary-note-input" class="text-input" placeholder="Relationship note (e.g. junior->senior)" />
+            </div>
+            <button type="button" id="glossaryAddBtn" data-testid="glossary-add-btn" class="btn btn-primary btn-block">
+              Add Entry
+            </button>
+          </div>
+
+          <div id="glossaryStatus" class="glossary-status" data-tone="muted"></div>
+          <div id="glossaryList" data-testid="glossary-list" class="glossary-list"></div>
+        </div>
+
+        <!-- Tab 3: Diagnostics & Event Log -->
+        <div class="tab-panel" data-tab-panel="diagnostics">
+          <div class="diag-section">
+            <div class="diag-row">
+              <span class="diag-label">Live Event Stream</span>
+              <span id="eventStreamBadge" class="pill" data-state="warn">Idle</span>
+            </div>
+            <div class="diag-row">
+              <span class="diag-label">Engines</span>
+              <div id="enginesHealth" class="engines-health"></div>
+            </div>
+            <div class="diag-row">
+              <span class="diag-label">Last Sync</span>
+              <span id="diagSyncStats" class="diag-mono">No sync yet</span>
+            </div>
+          </div>
+          <div class="diag-log-title">Scheduler Event Stream</div>
+          <div id="diagEventLog" class="diag-event-log"></div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

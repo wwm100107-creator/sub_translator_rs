@@ -1,0 +1,19 @@
+[package]
+name = "sub-scheduler"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+async-trait = { workspace = true }
+sub-asr = { path = "../sub-asr" }
+sub-audio = { path = "../sub-audio" }
+sub-cache = { path = "../sub-cache" }
+sub-config = { path = "../sub-config" }
+sub-device = { path = "../sub-device" }
+sub-media = { path = "../sub-media" }
+sub-translate = { path = "../sub-translate" }
+sub-types = { path = "../sub-types" }
+tokio = { workspace = true }
+tokio-util = { workspace = true }
+tracing = { workspace = true }

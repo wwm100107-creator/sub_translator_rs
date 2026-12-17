@@ -1,0 +1,14 @@
+[package]
+name = "sub-config"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+clap = { workspace = true }
+serde = { workspace = true }
+sub-types = { path = "../sub-types" }
+url = { workspace = true }
+
+[dev-dependencies]
+serde_json = { workspace = true }

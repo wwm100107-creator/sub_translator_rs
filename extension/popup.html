@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SubTranslator RS</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body class="popup-body">
+  <header class="header-bar">
+    <div class="brand">
+      <img src="icons/icon48.png" alt="SubTranslator RS">
+      <span class="brand-title">SubTranslator RS</span>
+    </div>
+    <div class="badges">
+      <span id="health-badge" class="badge">Checking...</span>
+      <span id="device-badge" class="badge">--</span>
+    </div>
+  </header>
+
+  <section class="card">
+    <div class="row">
+      <label class="toggle-label" for="toggle-enabled">
+        <input type="checkbox" id="toggle-enabled" checked>
+        <span>Enable Subtitle Overlay</span>
+      </label>
+      <label class="toggle-label" for="toggle-source-line">
+        <input type="checkbox" id="toggle-source-line">
+        <span>Show Source</span>
+      </label>
+    </div>
+    <div class="row">
+      <div class="field" style="flex: 1; margin-bottom: 0;">
+        <label for="select-language">Source Language (ASR)</label>
+        <select id="select-language">
+          <option value="ja">Japanese (ja — Kotoba-Whisper Default)</option>
+          <option value="auto">Auto-Detect (auto)</option>
+          <option value="en">English (en)</option>
+          <option value="zh">Chinese (zh)</option>
+          <option value="ko">Korean (ko)</option>
+        </select>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-title">Detected Media &amp; Lookahead</div>
+    <div class="kv-line">
+      <span>Stream / Source</span>
+      <strong id="media-source-label">Scanning tab...</strong>
+    </div>
+    <div class="kv-line" style="margin-top: 4px;">
+      <span>Lookahead Coverage</span>
+      <strong id="lookahead-summary">0s ahead</strong>
+    </div>
+    <div class="progress-track" aria-label="Lookahead buffer progress toward 180s">
+      <div id="lookahead-progress" class="progress-fill"></div>
+    </div>
+
+    <div style="margin-top: 10px; padding-top: 8px; border-top: 1px solid rgba(148, 163, 184, 0.18);">
+      <div class="kv-line">
+        <span>Dịch trọn bộ (2 pha + xưng hô)</span>
+        <strong id="fullmovie-summary">Chưa chạy</strong>
+      </div>
+      <div class="progress-track" aria-label="Full movie translation progress">
+        <div id="fullmovie-progress" class="progress-fill" style="background: linear-gradient(90deg, #10b981, #38bdf8);"></div>
+      </div>
+      <div id="fullmovie-context" class="hidden" style="margin-top: 6px; font-size: 11px; color: #cbd5e1; line-height: 1.35;"></div>
+      <div class="btn-row" style="margin-top: 8px;">
+        <button type="button" id="btn-fullmovie-toggle" class="primary" style="flex: 1;">Dịch trọn bộ phim</button>
+      </div>
+    </div>
+
+    <div id="media-diagnostic" class="warning-box severity-warning hidden" role="status"></div>
+  </section>
+
+  <section class="card">
+    <div class="card-title">Translation Tier (All 3 Selectable)</div>
+    <div id="tier-list" class="tier-list" role="radiogroup" aria-label="Translation Tier">
+      <label class="tier-option" data-tier="local_gguf">
+        <input type="radio" name="translation_tier" value="local_gguf" id="tier-local_gguf">
+        <div class="tier-meta">
+          <span class="tier-name">Tier 1: Local Uncensored GGUF</span>
+          <span class="tier-sub">Private local AI + pronoun glossary + emotional polish</span>
+        </div>
+      </label>
+
+      <label class="tier-option" data-tier="user_llm_api">
+        <input type="radio" name="translation_tier" value="user_llm_api" id="tier-user_llm_api">
+        <div class="tier-meta">
+          <span class="tier-name">Tier 2: User LLM API</span>
+          <span class="tier-sub">OpenAI / Anthropic / Gemini (user API key)</span>
+        </div>
+      </label>
+
+      <label class="tier-option" data-tier="traditional_mt">
+        <input type="radio" name="translation_tier" value="traditional_mt" id="tier-traditional_mt">
+        <div class="tier-meta">
+          <span class="tier-name">Tier 3: Traditional MT (Google / DeepL)</span>
+          <span class="tier-sub">Literal fallback — never blocked</span>
+        </div>
+      </label>
+    </div>
+
+    <div id="tier-warning-box" class="warning-box" role="alert">
+      <div class="warning-header">
+        <span id="tier-warning-title" class="warning-title"></span>
+        <span id="tier-warning-code" class="warning-code"></span>
+      </div>
+      <div id="tier-warning-vi" class="warning-body"></div>
+      <div id="tier-warning-en" class="warning-body-en"></div>
+    </div>
+
+    <div id="quick-tier2-config" class="hidden" style="margin-top: 10px;">
+      <div class="grid-2">
+        <div class="field">
+          <label for="q-llm-provider">LLM Provider</label>
+          <select id="q-llm-provider">
+            <option value="open_ai">OpenAI / Compatible</option>
+            <option value="anthropic">Anthropic</option>
+            <option value="gemini">Gemini</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="q-llm-model">Model</label>
+          <input type="text" id="q-llm-model" placeholder="gpt-4o-mini">
+        </div>
+      </div>
+      <div class="grid-2">
+        <div class="field">
+          <label for="q-llm-key">API Key</label>
+          <input type="password" id="q-llm-key" placeholder="sk-...">
+        </div>
+        <div class="field">
+          <label for="q-llm-baseurl">Base URL (optional)</label>
+          <input type="text" id="q-llm-baseurl" placeholder="https://api.openai.com/v1">
+        </div>
+      </div>
+    </div>
+
+    <div id="quick-tier3-config" class="hidden" style="margin-top: 10px;">
+      <div class="grid-2">
+        <div class="field">
+          <label for="q-mt-provider">MT Provider</label>
+          <select id="q-mt-provider">
+            <option value="google">Google Translate</option>
+            <option value="deepl">DeepL</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="q-mt-key">API Key (optional for Google gtx)</label>
+          <input type="password" id="q-mt-key" placeholder="DeepL / Google v2 key">
+        </div>
+      </div>
+      <div class="field">
+        <label for="q-mt-baseurl">Base URL Override (optional)</label>
+        <input type="text" id="q-mt-baseurl" placeholder="https://translate.googleapis.com">
+      </div>
+    </div>
+  </section>
+
+  <footer class="btn-row" style="justify-content: space-between;">
+    <div class="btn-row">
+      <button type="button" id="btn-save-sync" class="primary">Apply &amp; Sync</button>
+      <button type="button" id="btn-resync">Re-sync</button>
+    </div>
+    <button type="button" id="btn-open-options">Options &amp; Glossary</button>
+  </footer>
+  <div id="popup-status" class="status-toast hidden"></div>
+
+  <script src="popup.js"></script>
+</body>
+</html>

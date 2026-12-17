@@ -1,0 +1,16 @@
+[package]
+name = "sub-asr"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+async-trait = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sub-audio = { path = "../sub-audio" }
+sub-config = { path = "../sub-config" }
+sub-device = { path = "../sub-device" }
+sub-types = { path = "../sub-types" }
+tokio = { workspace = true }
+tracing = { workspace = true }
